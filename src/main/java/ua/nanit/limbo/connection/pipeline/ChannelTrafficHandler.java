@@ -22,7 +22,7 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import lombok.NonNull;
 import org.jetbrains.annotations.NotNull;
-import ua.nanit.limbo.server.Log;
+import ua.nanit.limbo.logger.Log;
 
 import java.util.Arrays;
 

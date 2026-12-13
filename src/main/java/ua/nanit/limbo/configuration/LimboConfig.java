@@ -1,49 +1,29 @@
-/*
- * Copyright (C) 2020 Nan1t
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 package ua.nanit.limbo.configuration;
 
 import lombok.Getter;
-import lombok.NonNull;
-import lombok.RequiredArgsConstructor;
 import net.kyori.adventure.text.Component;
-import org.spongepowered.configurate.ConfigurationNode;
-import org.spongepowered.configurate.ConfigurationOptions;
-import org.spongepowered.configurate.serialize.TypeSerializerCollection;
-import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
-import ua.nanit.limbo.configuration.serializers.*;
+import ua.nanit.limbo.logger.Log;
 import ua.nanit.limbo.server.TransportType;
-import ua.nanit.limbo.server.data.*;
+import ua.nanit.limbo.server.data.BossBar;
+import ua.nanit.limbo.server.data.InfoForwarding;
+import ua.nanit.limbo.server.data.PingData;
+import ua.nanit.limbo.server.data.Title;
+import ua.nanit.limbo.util.ComponentUtils;
 import ua.nanit.limbo.world.DimensionType;
 
-import java.io.BufferedReader;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.InetSocketAddress;
 import java.net.SocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
 
-@RequiredArgsConstructor
 @Getter
 public final class LimboConfig {
-
-    private final Path root;
+    private static final String EXTERNAL_FILE_PREFIX = "@";
 
     private SocketAddress address;
     private int maxPlayers;
@@ -74,7 +54,7 @@ public final class LimboConfig {
 
     private InfoForwarding infoForwarding;
     private long readTimeout;
-    private int debugLevel;
+    private Log.Level debugLevel;
     private boolean logPlayersIp;
 
     private TransportType transportType;
@@ -87,101 +67,200 @@ public final class LimboConfig {
     private double maxPacketRate;
     private double maxPacketBytesRate;
 
-    public void load() throws Exception {
-        ConfigurationOptions options = ConfigurationOptions.defaults().serializers(getSerializers());
-        YamlConfigurationLoader loader = YamlConfigurationLoader.builder()
-                .source(this::getReader)
-                .defaultOptions(options)
-                .build();
+    public void load(final Path path) {
+        final ConfigSection config = loadSection(path);
+        final Path root = path.toAbsolutePath().getParent();
 
-        ConfigurationNode conf = loader.load();
+        maxPlayers = config.getInt("maxPlayers", 100);
+        dimensionType = config.getEnum("dimension", DimensionType.END);
+        gameMode = config.getInt("gameMode", 3);
+        secureProfile = config.getBoolean("secureProfile", false);
+        readTimeout = config.getLong("readTimeout", 30000);
+        logPlayersIp = config.getBoolean("logPlayersIp", true);
+        debugLevel = config.getEnum("minLogLevel", Log.Level.INFO);
 
-        address = conf.node("bind").get(SocketAddress.class);
-        maxPlayers = conf.node("maxPlayers").getInt(100);
-        pingData = conf.node("ping").get(PingData.class);
-        dimensionType = conf.node("dimension").get(DimensionType.class, DimensionType.THE_END);
-        gameMode = conf.node("gameMode").getInt(3);
-        secureProfile = conf.node("secureProfile").getBoolean(false);
-        useBrandName = conf.node("brandName", "enable").getBoolean();
-        useJoinMessage = conf.node("joinMessage", "enable").getBoolean();
-        useBossBar = conf.node("bossBar", "enable").getBoolean();
-        useTitle = conf.node("title", "enable").getBoolean();
-        usePlayerList = conf.node("playerList", "enable").getBoolean();
-        playerListUsername = conf.node("playerList", "username").getString("NanoLimbo");
-        useHeaderAndFooter = conf.node("headerAndFooter", "enable").getBoolean();
+        address = loadAddress(config.getSection("bind"));
+        pingData = loadPingData(config.getSection("ping"));
 
-        if (useBrandName) {
-            brandName = conf.node("brandName", "content").get(Component.class, Component.empty());
-        }
+        final ConfigSection playerList = config.getSection("playerList");
+        usePlayerList = playerList.getBoolean("enable");
+        playerListUsername = playerList.getString("username", "NanoLimbo");
 
-        if (useJoinMessage) {
-            joinMessage = conf.node("joinMessage", "text").get(Component.class, Component.empty());
-        }
-
-        if (useBossBar) {
-            bossBar = conf.node("bossBar").get(BossBar.class);
-        }
-
-        if (useTitle) {
-            title = conf.node("title").get(Title.class);
-        }
-
-        useActionBar = conf.node("actionBar", "enable").getBoolean(false);
-        if (useActionBar) {
-            actionBar = conf.node("actionBar", "text").get(Component.class, Component.empty());
-        }
-
+        final ConfigSection headerAndFooter = config.getSection("headerAndFooter");
+        useHeaderAndFooter = headerAndFooter.getBoolean("enable");
         if (useHeaderAndFooter) {
-            playerListHeader = conf.node("headerAndFooter", "header").get(Component.class, Component.empty());
-            playerListFooter = conf.node("headerAndFooter", "footer").get(Component.class, Component.empty());
+            playerListHeader = getComponent(headerAndFooter, "header");
+            playerListFooter = getComponent(headerAndFooter, "footer");
         }
 
-        infoForwarding = conf.node("infoForwarding").get(InfoForwarding.class);
-        readTimeout = conf.node("readTimeout").getLong(30000);
-        debugLevel = conf.node("debugLevel").getInt(2);
-        logPlayersIp = conf.node("logPlayersIp").getBoolean(true);
+        final ConfigSection brand = config.getSection("brandName");
+        useBrandName = brand.getBoolean("enable");
+        if (useBrandName) {
+            brandName = getComponent(brand, "content");
+        }
 
-        transportType = conf.node("netty", "transportType").get(TransportType.class, TransportType.EPOLL);
-        bossGroupSize = conf.node("netty", "threads", "bossGroup").getInt(1);
-        workerGroupSize = conf.node("netty", "threads", "workerGroup").getInt(4);
+        final ConfigSection join = config.getSection("joinMessage");
+        useJoinMessage = join.getBoolean("enable");
+        if (useJoinMessage) {
+            joinMessage = getComponent(join, "text");
+        }
 
-        useTrafficLimits = conf.node("traffic", "enable").getBoolean(false);
-        maxPacketSize = conf.node("traffic", "maxPacketSize").getInt(-1);
-        interval = conf.node("traffic", "interval").getDouble(-1.0);
-        maxPacketRate = conf.node("traffic", "maxPacketRate").getDouble(-1.0);
-        maxPacketBytesRate = conf.node("traffic", "maxPacketBytesRate").getDouble(-1.0);
+        final ConfigSection bossBarSection = config.getSection("bossBar");
+        useBossBar = bossBarSection.getBoolean("enable");
+        if (useBossBar) {
+            bossBar = loadBossBar(bossBarSection);
+        }
+
+        final ConfigSection actionBarSection = config.getSection("actionBar");
+        useActionBar = actionBarSection.getBoolean("enable", false);
+        if (useActionBar) {
+            actionBar = getComponent(actionBarSection, "text");
+        }
+
+        final ConfigSection titleSection = config.getSection("title");
+        useTitle = titleSection.getBoolean("enable");
+        if (useTitle) {
+            title = loadTitle(titleSection);
+        }
+
+        infoForwarding = loadInfoForwarding(config.getSection("infoForwarding"), root);
+
+        final ConfigSection netty = config.getSection("netty");
+        transportType = netty.getEnum("transportType", TransportType.EPOLL);
+        final ConfigSection threads = netty.getSection("threads");
+        bossGroupSize = threads.getInt("bossGroup", 1);
+        workerGroupSize = threads.getInt("workerGroup", 4);
+
+        final ConfigSection traffic = config.getSection("traffic");
+        useTrafficLimits = traffic.getBoolean("enable", false);
+        maxPacketSize = traffic.getInt("maxPacketSize", -1);
+        interval = traffic.getDouble("interval", -1.0);
+        maxPacketRate = traffic.getDouble("maxPacketRate", -1.0);
+        maxPacketBytesRate = traffic.getDouble("maxPacketBytesRate", -1.0);
     }
 
-    @NonNull
-    private BufferedReader getReader() throws IOException {
-        String name = "settings.yml";
-        Path filePath = Paths.get(root.toString(), name);
-
-        if (!Files.exists(filePath)) {
-            InputStream stream = getClass().getResourceAsStream("/" + name);
-
-            if (stream == null) {
-                throw new FileNotFoundException("Cannot find settings resource file");
+    private ConfigSection loadSection(final Path path) {
+        try {
+            if (!Files.exists(path)) {
+                copyDefault(path);
             }
-
-            Files.copy(stream, filePath);
+            final byte[] bytes = Files.readAllBytes(path);
+            return new IniParser().parse(bytes);
+        } catch (IOException e) {
+            Log.error("Error on load " + path + " using default config", e);
+            return ConfigSection.EMPTY;
         }
-
-        return Files.newBufferedReader(filePath);
     }
 
-    @NonNull
-    private TypeSerializerCollection getSerializers() {
-        return TypeSerializerCollection.builder()
-                .register(SocketAddress.class, new SocketAddressSerializer())
-                .register(Component.class, new ComponentSerializer())
-                .register(TransportType.class, new TransportTypeSerializer())
-                .register(DimensionType.class, new DimensionTypeSerializer())
-                .register(NamespacedKey.class, new NamespacedKeySerializer())
-                .register(InfoForwarding.class, new InfoForwardingSerializer(root))
-                .register(PingData.class, new PingDataSerializer())
-                .register(BossBar.class, new BossBarSerializer())
-                .register(Title.class, new TitleSerializer())
-                .build();
+    private void copyDefault(final Path path) throws IOException {
+        try (InputStream stream = getClass().getResourceAsStream("/settings.ini")) {
+            if (stream == null) {
+                throw new IOException("Cannot find settings resource file");
+            }
+            Files.copy(stream, path);
+        }
+    }
+
+    private static SocketAddress loadAddress(final ConfigSection bind) {
+        final String ip = bind.getString("ip", "");
+        final int port = bind.getInt("port", 65535);
+        return ip.isEmpty() ? new InetSocketAddress(port) : new InetSocketAddress(ip, port);
+    }
+
+    private static PingData loadPingData(final ConfigSection ping) {
+        final PingData data = new PingData();
+        data.setDescription(getComponent(ping, "description"));
+        data.setVersion(getComponent(ping, "version"));
+        data.setProtocol(ping.getInt("protocol", -1));
+        return data;
+    }
+
+    private static BossBar loadBossBar(final ConfigSection section) {
+        final BossBar bar = new BossBar();
+        bar.setText(getComponent(section, "text"));
+        bar.setHealth(section.getFloat("health", 1.0F));
+        if (bar.getHealth() < 0 || bar.getHealth() > 1) {
+            throw new IllegalArgumentException("BossBar health value must be between 0.0 and 1.0");
+        }
+        bar.setColor(section.getEnum("color", BossBar.Color.BLUE));
+        bar.setDivision(section.getEnum("division", BossBar.Division.SOLID));
+        return bar;
+    }
+
+    private static Title loadTitle(final ConfigSection section) {
+        final Title t = new Title();
+        t.setTitle(getComponent(section, "title"));
+        t.setSubtitle(getComponent(section, "subtitle"));
+        t.setFadeIn(section.getInt("fadeIn", 10));
+        t.setStay(section.getInt("stay", 100));
+        t.setFadeOut(section.getInt("fadeOut", 10));
+        return t;
+    }
+
+    private static InfoForwarding loadInfoForwarding(final ConfigSection section, final Path root) {
+        final InfoForwarding forwarding = new InfoForwarding();
+        forwarding.setType(section.getEnum("type", InfoForwarding.Type.NONE));
+
+        if (forwarding.isModern()) {
+            forwarding.setSecretKey(resolveSecret(section.getString("secret", ""), root));
+        } else if (forwarding.isBungeeGuard()) {
+            forwarding.setTokens(resolveTokens(section, root));
+        }
+        return forwarding;
+    }
+
+    private static byte[] resolveSecret(final String raw, final Path root) {
+        if (!raw.startsWith(EXTERNAL_FILE_PREFIX)) {
+            return raw.getBytes(StandardCharsets.UTF_8);
+        }
+        final Path path = root.resolve(raw.substring(EXTERNAL_FILE_PREFIX.length()));
+        try {
+            return Files.readString(path, StandardCharsets.UTF_8).trim().getBytes(StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Cannot read external secret file: " + path.toAbsolutePath(), e);
+        }
+    }
+
+    private static List<String> resolveTokens(final ConfigSection section, final Path root) {
+        final Object value = section.get("tokens");
+
+        if (value instanceof List<?> entries) {
+            final List<String> resolved = new ArrayList<>(entries.size());
+            for (final Object entry : entries) {
+                if (!(entry instanceof String token)) continue;
+                if (token.startsWith(EXTERNAL_FILE_PREFIX)) {
+                    resolved.addAll(readLines(token, root));
+                } else {
+                    resolved.add(token);
+                }
+            }
+            return resolved;
+        }
+
+        if (value instanceof String token && token.startsWith(EXTERNAL_FILE_PREFIX)) {
+            return readLines(token, root);
+        }
+        return new ArrayList<>();
+    }
+
+    private static List<String> readLines(final String entry, final Path root) {
+        final Path path = root.resolve(entry.substring(EXTERNAL_FILE_PREFIX.length()));
+        try {
+            final List<String> lines = new ArrayList<>();
+            for (final String line : Files.readAllLines(path, StandardCharsets.UTF_8)) {
+                final String trimmed = line.trim();
+                if (!trimmed.isEmpty() && !trimmed.startsWith("#")) {
+                    lines.add(trimmed);
+                }
+            }
+            return lines;
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Cannot read external tokens file: " + path.toAbsolutePath(), e);
+        }
+    }
+
+    private static Component getComponent(final ConfigSection section, final String key) {
+        final Object value = section.get(key);
+        return value == null ? Component.empty() : ComponentUtils.parse(value.toString());
     }
 }

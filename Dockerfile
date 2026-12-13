@@ -1,13 +1,13 @@
 FROM eclipse-temurin:21-jre-noble
 
 COPY build/libs/NanoLimbo.jar /opt/nanolimbo/NanoLimbo.jar
-COPY src/main/resources/settings.yml /opt/nanolimbo/settings.yml
+COPY src/main/resources/settings.ini /opt/nanolimbo/settings.ini
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 RUN mkdir /data \
     && chown 10001:10001 /data \
-    && sed -i 's/^  ip: "localhost"$/  ip: ""/' /opt/nanolimbo/settings.yml \
-    && grep -q '^  ip: ""$' /opt/nanolimbo/settings.yml
+    && sed -i 's/^  ip: "localhost"$/  ip: ""/' /opt/nanolimbo/settings.ini \
+    && grep -q '^  ip: ""$' /opt/nanolimbo/settings.ini
 
 USER 10001:10001
 WORKDIR /data

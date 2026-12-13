@@ -65,8 +65,8 @@ class ClientConnectionTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        LimboConfig config = new LimboConfig(directory);
-        config.load();
+        LimboConfig config = new LimboConfig();
+        config.load(directory);
         server = new LimboServer();
         setField("config", config);
         setField("connections", new Connections(config));

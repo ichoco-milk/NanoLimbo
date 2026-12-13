@@ -21,7 +21,7 @@ import com.google.gson.*;
 import io.netty.util.NetUtil;
 import lombok.NonNull;
 import lombok.experimental.UtilityClass;
-import org.checkerframework.checker.nullness.qual.Nullable;
+import org.jetbrains.annotations.Nullable;
 import ua.nanit.limbo.connection.ClientConnection;
 import ua.nanit.limbo.protocol.ByteMessage;
 

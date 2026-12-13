@@ -18,7 +18,7 @@
 package ua.nanit.limbo.server.data;
 
 import lombok.Data;
-import org.checkerframework.checker.nullness.qual.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 

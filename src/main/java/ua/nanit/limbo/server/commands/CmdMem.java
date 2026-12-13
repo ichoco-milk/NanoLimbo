@@ -19,7 +19,7 @@ package ua.nanit.limbo.server.commands;
 
 import lombok.NonNull;
 import ua.nanit.limbo.server.Command;
-import ua.nanit.limbo.server.Log;
+import ua.nanit.limbo.logger.Log;
 
 public class CmdMem implements Command {
 

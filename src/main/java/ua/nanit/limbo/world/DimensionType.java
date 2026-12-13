@@ -31,8 +31,8 @@ import java.util.Map;
 public enum DimensionType {
 
     OVERWORLD(NamespacedKey.minecraft("overworld"), 0),
-    THE_END(NamespacedKey.minecraft("the_end"), 1),
-    THE_NETHER(NamespacedKey.minecraft("the_nether"), -1);
+    END(NamespacedKey.minecraft("the_end"), 1),
+    NETHER(NamespacedKey.minecraft("the_nether"), -1);
 
     private final NamespacedKey key;
     private final int legacyDimensionId;

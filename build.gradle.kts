@@ -12,9 +12,6 @@ repositories {
 }
 
 dependencies {
-    implementation(libs.logback.classic)
-    implementation(libs.configurate.yaml)
-
     implementation(libs.netty.handler)
     implementation(variantOf(libs.netty.transport.native.epoll) { classifier("linux-x86_64") })
     implementation(variantOf(libs.netty.transport.native.epoll) { classifier("linux-aarch_64") })
@@ -63,9 +60,7 @@ tasks {
             )
         }
 
-        minimize {
-            exclude(dependency("ch.qos.logback:logback-classic:.*:.*"))
-        }
+        minimize {}
     }
 
     build {

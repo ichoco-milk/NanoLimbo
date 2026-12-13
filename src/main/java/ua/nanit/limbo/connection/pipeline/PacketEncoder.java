@@ -27,7 +27,7 @@ import ua.nanit.limbo.protocol.Packet;
 import ua.nanit.limbo.protocol.PacketSnapshot;
 import ua.nanit.limbo.protocol.registry.State;
 import ua.nanit.limbo.protocol.registry.Version;
-import ua.nanit.limbo.server.Log;
+import ua.nanit.limbo.logger.Log;
 import ua.nanit.limbo.util.PacketUtils;
 
 public class PacketEncoder extends MessageToByteEncoder<Packet> {
@@ -65,7 +65,7 @@ public class PacketEncoder extends MessageToByteEncoder<Packet> {
         try {
             packet.encode(msg, version);
 
-            if (Log.isDebug()) {
+            if (Log.canUse(Log.Level.DEBUG)) {
                 Log.debug("Sending %s(%s) [%s|%s] packet (%d bytes)", packet.toString(), PacketUtils.toPacketId(packetId), version, state, msg.readableBytes());
             }
         } catch (Throwable throwable) {

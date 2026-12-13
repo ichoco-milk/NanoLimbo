@@ -1,11 +1,9 @@
 [versions]
-netty = "4.2.15.Final"
-lombok = "1.18.46"
-shadow = "9.4.2"
-buildconfig = "6.0.10"
-gson = "2.14.0"
-logback = "1.5.34"
-configurate = "4.2.0"
+netty = "4.2.22.Final"
+lombok = "1.18.48"
+shadow = "9.6.1"
+buildconfig = "6.1.2"
+gson = "2.15.0"
 kyori-adventure = "5.1.1"
 
 [plugins]
@@ -16,8 +14,6 @@ buildconfig = { id = "com.github.gmazzo.buildconfig", version.ref = "buildconfig
 lombok = { module = "org.projectlombok:lombok", version.ref = "lombok" }
 
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
-logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
-configurate-yaml = { module = "org.spongepowered:configurate-yaml", version.ref = "configurate" }
 
 netty-handler = { module = "io.netty:netty-handler", version.ref = "netty" }
 netty-transport-native-epoll = { module = "io.netty:netty-transport-native-epoll", version.ref = "netty" }

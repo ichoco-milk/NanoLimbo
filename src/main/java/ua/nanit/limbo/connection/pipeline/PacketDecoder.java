@@ -26,7 +26,7 @@ import ua.nanit.limbo.protocol.ByteMessage;
 import ua.nanit.limbo.protocol.Packet;
 import ua.nanit.limbo.protocol.registry.State;
 import ua.nanit.limbo.protocol.registry.Version;
-import ua.nanit.limbo.server.Log;
+import ua.nanit.limbo.logger.Log;
 import ua.nanit.limbo.util.PacketUtils;
 
 import java.util.List;

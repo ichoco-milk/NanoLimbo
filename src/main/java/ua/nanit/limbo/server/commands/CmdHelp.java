@@ -21,7 +21,7 @@ import lombok.AllArgsConstructor;
 import lombok.NonNull;
 import ua.nanit.limbo.server.Command;
 import ua.nanit.limbo.server.LimboServer;
-import ua.nanit.limbo.server.Log;
+import ua.nanit.limbo.logger.Log;
 
 import java.util.Map;
 

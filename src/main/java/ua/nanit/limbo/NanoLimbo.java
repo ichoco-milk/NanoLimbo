@@ -18,7 +18,7 @@
 package ua.nanit.limbo;
 
 import ua.nanit.limbo.server.LimboServer;
-import ua.nanit.limbo.server.Log;
+import ua.nanit.limbo.logger.Log;
 
 public final class NanoLimbo {
 

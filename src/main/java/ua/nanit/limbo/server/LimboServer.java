@@ -26,6 +26,7 @@ import ua.nanit.limbo.connection.ClientChannelInitializer;
 import ua.nanit.limbo.connection.ClientConnection;
 import ua.nanit.limbo.connection.PacketHandler;
 import ua.nanit.limbo.connection.PacketSnapshots;
+import ua.nanit.limbo.logger.Log;
 import ua.nanit.limbo.world.DimensionRegistry;
 
 import java.nio.file.Paths;
@@ -47,10 +48,10 @@ public final class LimboServer {
     private CommandManager commandManager;
 
     public void start() throws Exception {
-        config = new LimboConfig(Paths.get("./"));
-        config.load();
+        config = new LimboConfig();
+        config.load(Paths.get("settings.ini"));
 
-        Log.setLevel(config.getDebugLevel());
+        Log.minLevel = config.getDebugLevel();
         Log.info("Starting server...");
 
         if (System.getProperty("io.netty.leakDetectionLevel") == null && System.getProperty("io.netty.leakDetection.level") == null) {

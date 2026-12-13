@@ -18,9 +18,13 @@
 package ua.nanit.limbo.server;
 
 import lombok.NonNull;
-import org.checkerframework.checker.nullness.qual.Nullable;
+import org.jetbrains.annotations.Nullable;
+import ua.nanit.limbo.logger.Log;
 import ua.nanit.limbo.server.commands.*;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
 import java.util.*;
 
 public final class CommandManager extends Thread {
@@ -45,13 +49,13 @@ public final class CommandManager extends Thread {
 
     @Override
     public void run() {
-        Scanner scanner = new Scanner(System.in);
         String command;
+        final BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
 
         while (true) {
             try {
-                command = scanner.nextLine().trim();
-            } catch (NoSuchElementException e) {
+                command = reader.readLine().trim();
+            } catch (IOException e) {
                 break;
             }
 
