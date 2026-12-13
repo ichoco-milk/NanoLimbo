@@ -468,6 +468,40 @@ public enum State {
                     map(0x2D, V26_1, V26_2),
                     map(0x2E, V26_3, Version.getMax())
             );
+            clientBound.register(PacketMapData::new,
+                    map(0x34, V1_8, V1_8),
+                    map(0x24, V1_9, V1_12_2),
+                    map(0x26, V1_13, V1_14_4),
+                    map(0x27, V1_15, V1_15_2),
+                    map(0x26, V1_16, V1_16_1),
+                    map(0x25, V1_16_2, V1_16_4),
+                    map(0x27, V1_17, V1_18_2),
+                    map(0x24, V1_19, V1_19),
+                    map(0x26, V1_19_1, V1_19_1),
+                    map(0x25, V1_19_3, V1_19_3),
+                    map(0x29, V1_19_4, V1_20),
+                    map(0x2A, V1_20_2, V1_20_3),
+                    map(0x2C, V1_20_5, V1_21),
+                    map(0x2D, V1_21_2, V1_21_4),
+                    map(0x2C, V1_21_5, V1_21_7),
+                    map(0x31, V1_21_9, V1_21_11),
+                    map(0x33, V26_1, V26_1)
+            );
+            clientBound.register(PacketSetSlot::new,
+                    map(0x2F, V1_8, V1_8),
+                    map(0x16, V1_9, V1_12_2),
+                    map(0x17, V1_13, V1_13_2),
+                    map(0x16, V1_14, V1_14_4),
+                    map(0x17, V1_15, V1_15_2),
+                    map(0x16, V1_16, V1_16_1),
+                    map(0x15, V1_16_2, V1_16_4),
+                    map(0x16, V1_17, V1_18_2),
+                    map(0x13, V1_19, V1_19_1),
+                    map(0x12, V1_19_3, V1_19_3),
+                    map(0x14, V1_19_4, V1_20),
+                    map(0x15, V1_20_2, V1_21_4),
+                    map(0x14, V1_21_5, V26_1)
+            );
         }
     };
 

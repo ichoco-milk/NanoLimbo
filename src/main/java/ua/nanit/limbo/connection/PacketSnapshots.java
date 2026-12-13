@@ -36,10 +36,14 @@ import ua.nanit.limbo.protocol.registry.Version;
 import ua.nanit.limbo.server.LimboServer;
 import ua.nanit.limbo.server.data.Title;
 import ua.nanit.limbo.util.ComponentUtils;
+import ua.nanit.limbo.util.MapColorUtils;
 import ua.nanit.limbo.util.UUIDUtils;
 import ua.nanit.limbo.world.DimensionRegistry;
 import ua.nanit.limbo.world.DimensionType;
 import ua.nanit.limbo.world.VersionedDimension;
+import ua.nanit.limbo.logger.Log;
+
+import java.awt.image.BufferedImage;
 
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -61,6 +65,9 @@ public class PacketSnapshots {
     public static PacketSnapshot PACKET_PLAYER_POS_AND_LOOK_LEGACY;
     // For 1.19 we need to spawn player outside the world to avoid stuck in terrain loading
     public static PacketSnapshot PACKET_PLAYER_POS_AND_LOOK;
+    // Same as above but looking down, to see the map in hand
+    public static PacketSnapshot PACKET_PLAYER_POS_AND_LOOK_LEGACY_MAP;
+    public static PacketSnapshot PACKET_PLAYER_POS_AND_LOOK_MAP;
 
     public static PacketSnapshot PACKET_TITLE_TITLE;
     public static PacketSnapshot PACKET_TITLE_SUBTITLE;
@@ -74,6 +81,9 @@ public class PacketSnapshots {
     public static PacketSnapshot PACKET_ACTION_BAR_LEGACY;
     public static PacketSnapshot PACKET_ACTION_BAR_CHAT;
 
+    public static PacketSnapshot PACKET_MAP_DATA;
+    public static PacketSnapshot PACKET_MAP_ITEM;
+
     public static PacketSnapshot PACKET_REGISTRY_DATA;
     private static Map<Version, List<PacketSnapshot>> PACKETS_REGISTRY_DATA;
 
@@ -86,7 +96,7 @@ public class PacketSnapshots {
     public static List<PacketSnapshot> PACKETS_CHUNKS;
     public static PacketSnapshot PACKET_START_WAITING_CHUNKS;
 
-    public static void initPackets(@NonNull LimboServer server) {
+    public static void initPackets(@NonNull LimboServer server, @NonNull DimensionRegistry dimensionRegistry) {
         String playerListName = server.getConfig().getPlayerListUsername();
         if (playerListName.length() > 16) {
             playerListName = playerListName.substring(0, 16);
@@ -101,7 +111,6 @@ public class PacketSnapshots {
 
         PacketLogin packetLogin = new PacketLogin();
         DimensionType dimensionType = server.getConfig().getDimensionType();
-        DimensionRegistry dimensionRegistry = server.getDimensionRegistry();
         VersionedDimension versionedDimension = dimensionType.createVersionedDimension(dimensionRegistry);
         packetLogin.setEntityId(new Random().nextInt(1, 999999));
         packetLogin.setEnableRespawnScreen(true);
@@ -150,6 +159,14 @@ public class PacketSnapshots {
         PACKET_JOIN_GAME = PacketSnapshot.of(packetLogin);
         PACKET_PLAYER_POS_AND_LOOK_LEGACY = PacketSnapshot.of(positionAndLookLegacy);
         PACKET_PLAYER_POS_AND_LOOK = PacketSnapshot.of(positionAndLook);
+
+        if (server.getConfig().isUseMap() && server.getConfig().isMapLookDown()) {
+            float pitch = server.getConfig().getMapPitch();
+            PACKET_PLAYER_POS_AND_LOOK_LEGACY_MAP = PacketSnapshot.of(
+                    new PacketPlayerPositionAndLook(0, 64, 0, 0, pitch, teleportId));
+            PACKET_PLAYER_POS_AND_LOOK_MAP = PacketSnapshot.of(
+                    new PacketPlayerPositionAndLook(0, 400, 0, 0, pitch, teleportId));
+        }
         PACKET_SPAWN_POSITION = PacketSnapshot.of(packetSpawnPosition);
         PACKET_PLAYER_ABILITIES = PacketSnapshot.of(playerAbilities);
         PACKET_PLAYER_INFO = PacketSnapshot.of(info);
@@ -247,6 +264,13 @@ public class PacketSnapshots {
             PACKET_ACTION_BAR_CHAT = PacketSnapshot.of(chatActionBar);
         }
 
+        if (server.getConfig().isUseMap()) {
+            initMapPackets(server.getConfig().getMapImage(), server.getConfig().getMapId());
+            if (server.getConfig().getGameMode() == 3) {
+                Log.warning("Map is enabled but gameMode is Spectator (3), which hides the hotbar. Use Adventure (2) to show the map");
+            }
+        }
+
         PACKET_KNOWN_PACKS = PacketSnapshot.of(PacketKnownPacks.class, (version) -> {
             PacketKnownPacks packetKnownPacks = new PacketKnownPacks();
 
@@ -314,6 +338,24 @@ public class PacketSnapshots {
             }
         }
         PACKETS_CHUNKS = chunks;
+    }
+
+    private static void initMapPackets(@NonNull BufferedImage image, int mapId) {
+        List<Version> versions = Arrays.stream(Version.values())
+                .filter(PacketSetSlot::isSupported)
+                .toList();
+
+        // Color conversion only depends on the palette size, so convert once per palette
+        Map<Integer, byte[]> colorsByPalette = new HashMap<>();
+
+        PACKET_MAP_DATA = PacketSnapshot.of(PacketMapData.class, version -> {
+            byte[] colors = colorsByPalette.computeIfAbsent(MapColorUtils.baseColorCount(version),
+                    baseColors -> MapColorUtils.toMapColors(image, baseColors));
+            return new PacketMapData(mapId, (byte) 0, colors);
+        }, versions);
+
+        PACKET_MAP_ITEM = PacketSnapshot.of(PacketSetSlot.class,
+                version -> new PacketSetSlot(PacketSetSlot.HOTBAR_FIRST_SLOT, mapId), versions);
     }
 
     @Nullable

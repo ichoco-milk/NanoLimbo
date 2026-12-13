@@ -38,6 +38,7 @@ import ua.nanit.limbo.protocol.PacketSnapshot;
 import ua.nanit.limbo.protocol.packets.login.PacketLoginDisconnect;
 import ua.nanit.limbo.protocol.packets.play.PacketDisconnect;
 import ua.nanit.limbo.protocol.packets.play.PacketKeepAlive;
+import ua.nanit.limbo.protocol.packets.play.PacketSetSlot;
 import ua.nanit.limbo.protocol.registry.State;
 import ua.nanit.limbo.protocol.registry.Version;
 import ua.nanit.limbo.server.LimboServer;
@@ -49,12 +50,20 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 @Getter
 public class ClientConnection extends ChannelInboundHandlerAdapter {
+
+    private static final long MAP_RETRY_INTERVAL_MS = 100;
+    private static final int MAP_RETRY_COUNT = 30;
+    private static final Set<Integer> MAP_DATA_RETRY_TICKS = Set.of(3, 6, 10, 20);
 
     private final LimboServer server;
     private final Channel channel;
@@ -171,10 +180,15 @@ public class ClientConnection extends ChannelInboundHandlerAdapter {
             writePacket(PacketSnapshots.PACKET_JOIN_GAME);
             writePacket(PacketSnapshots.PACKET_PLAYER_ABILITIES);
 
+            boolean lookAtMap = hasMap() && PacketSnapshots.PACKET_PLAYER_POS_AND_LOOK_MAP != null;
             if (clientVersion.less(Version.V1_9)) {
-                writePacket(PacketSnapshots.PACKET_PLAYER_POS_AND_LOOK_LEGACY);
+                writePacket(lookAtMap
+                        ? PacketSnapshots.PACKET_PLAYER_POS_AND_LOOK_LEGACY_MAP
+                        : PacketSnapshots.PACKET_PLAYER_POS_AND_LOOK_LEGACY);
             } else {
-                writePacket(PacketSnapshots.PACKET_PLAYER_POS_AND_LOOK);
+                writePacket(lookAtMap
+                        ? PacketSnapshots.PACKET_PLAYER_POS_AND_LOOK_MAP
+                        : PacketSnapshots.PACKET_PLAYER_POS_AND_LOOK);
             }
 
             if (clientVersion.moreOrEqual(Version.V1_19_3)) {
@@ -223,6 +237,12 @@ public class ClientConnection extends ChannelInboundHandlerAdapter {
                 writePacket(PacketSnapshots.PACKET_START_WAITING_CHUNKS);
 
                 writePackets(PacketSnapshots.PACKETS_CHUNKS);
+            }
+
+            if (hasMap()) {
+                // The item itself goes with the keep alive below
+                writePacket(PacketSnapshots.PACKET_MAP_DATA);
+                scheduleMapRetries();
             }
 
             sendKeepAlive();
@@ -313,8 +333,38 @@ public class ClientConnection extends ChannelInboundHandlerAdapter {
         }
     }
 
+    private boolean hasMap() {
+        return PacketSnapshots.PACKET_MAP_ITEM != null && PacketSetSlot.isSupported(clientVersion);
+    }
+
+    /**
+     * Some clients (e.g. Lunar 1.8.9) drop inventory and map updates that arrive before the world
+     * finished loading, so keep re-sending for a short time. The client ignores identical items,
+     * so it shows up as soon as the client is ready without any visual glitch.
+     */
+    private void scheduleMapRetries() {
+        AtomicInteger tick = new AtomicInteger();
+        AtomicReference<ScheduledFuture<?>> task = new AtomicReference<>();
+        task.set(this.channel.eventLoop().scheduleAtFixedRate(() -> {
+            int current = tick.incrementAndGet();
+            if (!isConnected() || current > MAP_RETRY_COUNT) {
+                task.get().cancel(false);
+                return;
+            }
+            if (MAP_DATA_RETRY_TICKS.contains(current)) {
+                writePacket(PacketSnapshots.PACKET_MAP_DATA);
+            }
+            writePacket(PacketSnapshots.PACKET_MAP_ITEM);
+            this.channel.flush();
+        }, MAP_RETRY_INTERVAL_MS, MAP_RETRY_INTERVAL_MS, TimeUnit.MILLISECONDS));
+    }
+
     public void sendKeepAlive() {
         if (state.equals(State.PLAY)) {
+            if (hasMap()) {
+                // Gives the map back if the player dropped or moved it
+                writePacket(PacketSnapshots.PACKET_MAP_ITEM);
+            }
             PacketKeepAlive keepAlive = new PacketKeepAlive();
             keepAlive.setId(ThreadLocalRandom.current().nextLong());
             sendPacket(keepAlive);

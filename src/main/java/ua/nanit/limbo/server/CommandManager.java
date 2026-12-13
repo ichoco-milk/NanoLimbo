@@ -54,7 +54,11 @@ public final class CommandManager extends Thread {
 
         while (true) {
             try {
-                command = reader.readLine().trim();
+                final String string = reader.readLine();
+                if (string == null) {
+                    break;
+                }
+                command = string.trim();
             } catch (IOException e) {
                 break;
             }

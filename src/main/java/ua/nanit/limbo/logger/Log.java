@@ -55,24 +55,27 @@ public class Log {
     public static void info(@NonNull Object msg, @Nullable Object... args) {
         if (canUse(Level.INFO)) {
             prefix(INFO_PREFIX);
-            OUT.printf(msg.toString(), args);
             printReset();
+            OUT.printf(msg.toString(), args);
+            printNewLine();
         }
     }
 
     public static void debug(@NonNull Object msg, @Nullable Object... args) {
         if (canUse(Level.DEBUG)) {
             prefix(DEBUG_PREFIX);
-            OUT.printf(msg.toString(), args);
             printReset();
+            OUT.printf(msg.toString(), args);
+            printNewLine();
         }
     }
 
     public static void warning(@NonNull Object msg, @Nullable Object... args) {
         if (canUse(Level.WARN)) {
             prefix(WARNING_PREFIX);
-            OUT.printf(msg.toString(), args);
             printReset();
+            OUT.printf(msg.toString(), args);
+            printNewLine();
         }
     }
 
@@ -80,8 +83,9 @@ public class Log {
         if (canUse(Level.WARN)) {
             prefix(WARNING_PREFIX);
             OUT.printf(msg.toString(), args);
-            t.printStackTrace(System.err);
             printReset();
+            t.printStackTrace(System.err);
+            printNewLine();
         }
     }
 
@@ -90,6 +94,7 @@ public class Log {
             prefix(ERROR_PREFIX);
             OUT.printf(msg.toString(), args);
             printReset();
+            printNewLine();
         }
     }
 
@@ -99,10 +104,15 @@ public class Log {
             OUT.printf(msg.toString(), args);
             t.printStackTrace(System.err);
             printReset();
+            printNewLine();
         }
     }
 
-    private static void printReset() {
-        OUT.println("\u001B[0m");
+    public static void printReset() {
+        OUT.print("\u001B[0m");
+    }
+
+    public static void printNewLine() {
+        OUT.println();
     }
 }

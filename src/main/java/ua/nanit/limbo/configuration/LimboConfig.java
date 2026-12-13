@@ -9,8 +9,10 @@ import ua.nanit.limbo.server.data.InfoForwarding;
 import ua.nanit.limbo.server.data.PingData;
 import ua.nanit.limbo.server.data.Title;
 import ua.nanit.limbo.util.ComponentUtils;
+import ua.nanit.limbo.util.MapColorUtils;
 import ua.nanit.limbo.world.DimensionType;
 
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetSocketAddress;
@@ -20,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import javax.imageio.ImageIO;
 
 @Getter
 public final class LimboConfig {
@@ -51,6 +54,12 @@ public final class LimboConfig {
     private String playerListUsername;
     private Component playerListHeader;
     private Component playerListFooter;
+
+    private boolean useMap;
+    private int mapId;
+    private BufferedImage mapImage;
+    private boolean mapLookDown;
+    private float mapPitch;
 
     private InfoForwarding infoForwarding;
     private long readTimeout;
@@ -123,6 +132,16 @@ public final class LimboConfig {
             title = loadTitle(titleSection);
         }
 
+        final ConfigSection mapSection = config.getSection("map");
+        useMap = mapSection.getBoolean("enable", false);
+        if (useMap) {
+            mapId = mapSection.getInt("mapId", 0);
+            mapImage = loadMapImage(mapSection, root);
+            mapLookDown = mapSection.getBoolean("lookDown", true);
+            mapPitch = Math.max(-90F, Math.min(90F, mapSection.getFloat("pitch", 90F)));
+            useMap = mapImage != null;
+        }
+
         infoForwarding = loadInfoForwarding(config.getSection("infoForwarding"), root);
 
         final ConfigSection netty = config.getSection("netty");
@@ -137,6 +156,13 @@ public final class LimboConfig {
         interval = traffic.getDouble("interval", -1.0);
         maxPacketRate = traffic.getDouble("maxPacketRate", -1.0);
         maxPacketBytesRate = traffic.getDouble("maxPacketBytesRate", -1.0);
+    }
+
+    /**
+     * Drops data only needed to build the cached packets
+     */
+    public void releaseStartupData() {
+        mapImage = null;
     }
 
     private ConfigSection loadSection(final Path path) {
@@ -195,6 +221,21 @@ public final class LimboConfig {
         t.setStay(section.getInt("stay", 100));
         t.setFadeOut(section.getInt("fadeOut", 10));
         return t;
+    }
+
+    private static BufferedImage loadMapImage(final ConfigSection section, final Path root) {
+        final Path path = root.resolve(section.getString("image", "map.png"));
+        try {
+            final BufferedImage image = ImageIO.read(path.toFile());
+            if (image == null) {
+                Log.error("Unsupported map image format: %s. Map disabled", path.toAbsolutePath());
+                return null;
+            }
+            return MapColorUtils.fitToMap(image, 128, section.getBoolean("smooth", false));
+        } catch (IOException e) {
+            Log.error("Cannot read map image " + path.toAbsolutePath() + ". Map disabled", e);
+            return null;
+        }
     }
 
     private static InfoForwarding loadInfoForwarding(final ConfigSection section, final Path root) {

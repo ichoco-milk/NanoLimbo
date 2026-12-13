@@ -22,6 +22,7 @@ import io.netty.channel.*;
 import io.netty.util.ResourceLeakDetector;
 import lombok.Getter;
 import ua.nanit.limbo.configuration.LimboConfig;
+import ua.nanit.limbo.protocol.PacketSnapshot;
 import ua.nanit.limbo.connection.ClientChannelInitializer;
 import ua.nanit.limbo.connection.ClientConnection;
 import ua.nanit.limbo.connection.PacketHandler;
@@ -39,7 +40,6 @@ public final class LimboServer {
     private LimboConfig config;
     private PacketHandler packetHandler;
     private Connections connections;
-    private DimensionRegistry dimensionRegistry;
     private ScheduledFuture<?> keepAliveTask;
 
     private EventLoopGroup bossGroup;
@@ -59,11 +59,15 @@ public final class LimboServer {
         }
 
         packetHandler = new PacketHandler(this);
-        dimensionRegistry = new DimensionRegistry(this);
-        dimensionRegistry.load();
         connections = new Connections(config);
 
-        PacketSnapshots.initPackets(this);
+        // Dimension codecs and tags are only needed to encode the cached packets,
+        // keep them local so they can be garbage collected afterwards
+        DimensionRegistry dimensionRegistry = new DimensionRegistry(this);
+        dimensionRegistry.load();
+        PacketSnapshots.initPackets(this, dimensionRegistry);
+        PacketSnapshot.releaseSharedPool();
+        config.releaseStartupData();
 
         startBootstrap();
 

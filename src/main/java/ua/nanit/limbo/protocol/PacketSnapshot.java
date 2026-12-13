@@ -21,6 +21,7 @@ import lombok.AllArgsConstructor;
 import lombok.NonNull;
 import ua.nanit.limbo.protocol.registry.Version;
 
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -29,14 +30,17 @@ import java.util.function.Function;
 
 /**
  * PacketSnapshot encodes a packet to byte array for each MC version.
- * Some versions have the same snapshot, so there are mappings to avoid data copying
+ * Byte-identical encodings, between versions and between different snapshots,
+ * share a single array to avoid storing the same data several times.
  */
 @AllArgsConstructor
 public class PacketSnapshot implements PacketOut {
 
+    // Content-keyed pool used while building snapshots. Released after startup with releaseSharedPool()
+    private static final Map<BytesKey, byte[]> SHARED_POOL = new HashMap<>();
+
     private final Class<? extends PacketOut> packetClazz;
     private final Map<Version, byte[]> versionMessages = new EnumMap<>(Version.class);
-    private final Map<Version, Version> mappings = new EnumMap<>(Version.class);
 
     @NonNull
     public Class<? extends PacketOut> getPacketClass() {
@@ -49,35 +53,24 @@ public class PacketSnapshot implements PacketOut {
 
     public void encode(@NonNull Function<Version, PacketOut> packetComputeFunction,
                        @NonNull List<Version> versions) {
-        Map<Integer, Version> hashes = new HashMap<>();
-
         for (Version version : versions) {
             if (version.equals(Version.UNDEFINED)) {
                 continue;
             }
 
             ByteMessage encodedMessage = ByteMessage.create();
-            packetComputeFunction.apply(version).encode(encodedMessage, version);
-
-            int hash = encodedMessage.hashCode();
-            Version hashed = hashes.get(hash);
-
-            if (hashed != null) {
-                this.mappings.put(version, hashed);
-            } else {
-                hashes.put(hash, version);
-                this.mappings.put(version, version);
-                this.versionMessages.put(version, encodedMessage.toByteArray());
+            try {
+                packetComputeFunction.apply(version).encode(encodedMessage, version);
+                this.versionMessages.put(version, share(encodedMessage.toByteArray()));
+            } finally {
+                encodedMessage.release();
             }
-
-            encodedMessage.release();
         }
     }
 
     @Override
     public void encode(@NonNull ByteMessage msg, @NonNull Version version) {
-        Version mapped = this.mappings.get(version);
-        byte[] message = this.versionMessages.get(mapped);
+        byte[] message = this.versionMessages.get(version);
 
         if (message != null) {
             msg.writeBytes(message);
@@ -90,6 +83,26 @@ public class PacketSnapshot implements PacketOut {
     @Override
     public String toString() {
         return this.packetClazz.getSimpleName();
+    }
+
+    /**
+     * Returns an already stored array with the same content, or stores this one.
+     * Equality is checked on the full content, not only on the hash.
+     */
+    private static byte[] share(byte[] bytes) {
+        synchronized (SHARED_POOL) {
+            return SHARED_POOL.computeIfAbsent(new BytesKey(bytes), key -> key.bytes);
+        }
+    }
+
+    /**
+     * Forgets the deduplication pool once every snapshot is built.
+     * Snapshots keep their arrays; only the lookup table is dropped.
+     */
+    public static void releaseSharedPool() {
+        synchronized (SHARED_POOL) {
+            SHARED_POOL.clear();
+        }
     }
 
     @NonNull
@@ -117,5 +130,22 @@ public class PacketSnapshot implements PacketOut {
         PacketSnapshot snapshot = new PacketSnapshot(packetClazz);
         snapshot.encode(packetComputeFunction);
         return snapshot;
+    }
+
+    private record BytesKey(byte[] bytes, int hash) {
+
+        BytesKey(byte[] bytes) {
+            this(bytes, Arrays.hashCode(bytes));
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof BytesKey other && this.hash == other.hash && Arrays.equals(this.bytes, other.bytes);
+        }
+
+        @Override
+        public int hashCode() {
+            return this.hash;
+        }
     }
 }
