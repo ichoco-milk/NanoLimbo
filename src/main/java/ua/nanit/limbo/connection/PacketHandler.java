@@ -20,8 +20,8 @@ package ua.nanit.limbo.connection;
 import io.netty.buffer.Unpooled;
 import lombok.AllArgsConstructor;
 import lombok.NonNull;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
+import ua.nanit.limbo.text.Text;
+import ua.nanit.limbo.text.TextColor;
 import ua.nanit.limbo.LimboConstants;
 import ua.nanit.limbo.protocol.ByteMessage;
 import ua.nanit.limbo.protocol.packets.PacketHandshake;
@@ -38,7 +38,6 @@ import ua.nanit.limbo.protocol.registry.State;
 import ua.nanit.limbo.protocol.registry.Version;
 import ua.nanit.limbo.server.LimboServer;
 import ua.nanit.limbo.logger.Log;
-import ua.nanit.limbo.util.ComponentUtils;
 import ua.nanit.limbo.util.UUIDUtils;
 import ua.nanit.limbo.util.ForwardingUtils;
 
@@ -63,7 +62,7 @@ public class PacketHandler {
                 conn.updateState(State.LOGIN);
 
                 if (!conn.getClientVersion().isSupported()) {
-                    conn.disconnect(Component.text("Unsupported client version", NamedTextColor.RED));
+                    conn.disconnect(Text.of("Unsupported client version", TextColor.RED));
                     return;
                 }
 
@@ -73,15 +72,15 @@ public class PacketHandler {
                         conn.setAddress(forwarding.address());
                         conn.getGameProfile().setUuid(forwarding.uuid());
                     } else {
-                        conn.disconnect(Component.text("You've enabled player info forwarding. You need to connect with proxy", NamedTextColor.RED));
+                        conn.disconnect(Text.of("You've enabled player info forwarding. You need to connect with proxy", TextColor.RED));
                     }
                 } else if (this.server.getConfig().getInfoForwarding().isBungeeGuard()) {
                     if (!ForwardingUtils.checkBungeeGuardHandshake(conn, packet.getHost())) {
-                        conn.disconnect(Component.text("Invalid BungeeGuard token or handshake format", NamedTextColor.RED));
+                        conn.disconnect(Text.of("Invalid BungeeGuard token or handshake format", TextColor.RED));
                     }
                 }
             }
-            default -> conn.disconnect(Component.text("Invalid handshake intent!", NamedTextColor.RED));
+            default -> conn.disconnect(Text.of("Invalid handshake intent!", TextColor.RED));
         }
     }
 
@@ -104,11 +103,11 @@ public class PacketHandler {
 
     @NonNull
     private PacketStatusResponse.Response createStatusResponse(int protocol) {
-        Component version = this.server.getConfig().getPingData().getVersion();
-        Component description = this.server.getConfig().getPingData().getDescription();
+        Text version = this.server.getConfig().getPingData().getVersion();
+        Text description = this.server.getConfig().getPingData().getDescription();
 
         PacketStatusResponse.Response response = new PacketStatusResponse.Response();
-        response.setVersion(new PacketStatusResponse.Response.Protocol(ComponentUtils.toLegacyString(version), protocol));
+        response.setVersion(new PacketStatusResponse.Response.Protocol(version.toLegacy(), protocol));
         response.setPlayers(new PacketStatusResponse.Response.Players(
                 this.server.getConfig().getMaxPlayers(),
                 this.server.getConnections().getCount(),
@@ -128,7 +127,7 @@ public class PacketHandler {
         }
         if (server.getConfig().getMaxPlayers() > 0 &&
                 server.getConnections().getCount() >= server.getConfig().getMaxPlayers()) {
-            conn.disconnect(Component.text("Too many players connected", NamedTextColor.RED));
+            conn.disconnect(Text.of("Too many players connected", TextColor.RED));
             return;
         }
 
@@ -168,20 +167,20 @@ public class PacketHandler {
                 && packet.getMessageId() == conn.getVelocityLoginMessageId()) {
 
             if (!packet.isSuccessful() || packet.getData() == null) {
-                conn.disconnect(Component.text("You need to connect with Velocity", NamedTextColor.RED));
+                conn.disconnect(Text.of("You need to connect with Velocity", TextColor.RED));
                 return;
             }
 
             ByteMessage msg = new ByteMessage(Unpooled.wrappedBuffer(packet.getData()));
             try {
                 if (!ForwardingUtils.checkVelocityKeyIntegrity(conn, msg)) {
-                    conn.disconnect(Component.text("Can't verify forwarded player info", NamedTextColor.RED));
+                    conn.disconnect(Text.of("Can't verify forwarded player info", TextColor.RED));
                     return;
                 }
 
                 int version = msg.readVarInt();
                 if (version > ForwardingUtils.VELOCITY_MAX_SUPPORTED_FORWARDING_VERSION) {
-                    conn.disconnect(Component.text("Unsupported forwarding version " + version + ", wanted upto " + ForwardingUtils.VELOCITY_MAX_SUPPORTED_FORWARDING_VERSION, NamedTextColor.RED));
+                    conn.disconnect(Text.of("Unsupported forwarding version " + version + ", wanted upto " + ForwardingUtils.VELOCITY_MAX_SUPPORTED_FORWARDING_VERSION, TextColor.RED));
                     return;
                 }
 
@@ -204,7 +203,7 @@ public class PacketHandler {
     public void handle(@NonNull ClientConnection conn, @NonNull PacketLoginAcknowledged packet) {
         // Without a completed login the client would skip forwarding and the player limit.
         if (conn.getUsername() == null) {
-            conn.disconnect(Component.text("Login was not completed", NamedTextColor.RED));
+            conn.disconnect(Text.of("Login was not completed", TextColor.RED));
             return;
         }
         conn.onLoginAcknowledgedReceived();

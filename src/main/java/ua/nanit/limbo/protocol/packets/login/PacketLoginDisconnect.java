@@ -21,24 +21,23 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.NonNull;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
+import ua.nanit.limbo.text.Text;
+import ua.nanit.limbo.text.TextSerializer;
 import ua.nanit.limbo.protocol.ByteMessage;
 import ua.nanit.limbo.protocol.PacketOut;
 import ua.nanit.limbo.protocol.registry.Version;
-import ua.nanit.limbo.util.ComponentUtils;
 
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
 public class PacketLoginDisconnect implements PacketOut {
 
-    private Component reason;
+    private Text reason;
 
     @Override
     public void encode(@NonNull ByteMessage msg, @NonNull Version version) {
-        GsonComponentSerializer gsonComponentSerializer = ComponentUtils.getJsonChatSerializer(version);
-        msg.writeString(gsonComponentSerializer.serialize(this.reason));
+        // Login disconnect is always JSON, also on 1.20.3+
+        msg.writeString(TextSerializer.toJson(this.reason, version));
     }
 
     @Override

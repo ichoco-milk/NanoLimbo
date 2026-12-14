@@ -20,7 +20,7 @@ package ua.nanit.limbo.protocol.packets.play;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NonNull;
-import net.kyori.adventure.text.Component;
+import ua.nanit.limbo.text.Text;
 import ua.nanit.limbo.protocol.ByteMessage;
 import ua.nanit.limbo.protocol.PacketOut;
 import ua.nanit.limbo.protocol.registry.Version;
@@ -49,7 +49,7 @@ public class PacketTitleLegacy implements PacketOut {
         this.times.setFadeOut(title.getFadeOut());
     }
 
-    public void setActionBar(@NonNull Component actionBar) {
+    public void setActionBar(@NonNull Text actionBar) {
         this.title.setTitle(actionBar);
     }
 

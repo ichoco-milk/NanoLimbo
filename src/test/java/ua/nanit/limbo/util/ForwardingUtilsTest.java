@@ -78,4 +78,28 @@ class ForwardingUtilsTest {
     private static String handshake(String... fields) {
         return String.join("\0", fields);
     }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("bungeeGuardProperties")
+    void findsBungeeGuardToken(String name, String properties, String expected) {
+        assertEquals(expected, ForwardingUtils.findBungeeGuardToken(properties));
+    }
+
+    static Stream<Arguments> bungeeGuardProperties() {
+        return Stream.of(
+                Arguments.of("token present",
+                        "[{\"name\":\"textures\",\"value\":\"skin\"},{\"name\":\"bungeeguard-token\",\"value\":\"secret\"}]", "secret"),
+                Arguments.of("token with signature and spaces",
+                        " [ { \"name\" : \"bungeeguard-token\", \"value\" : \"s\\u00e9cret\", \"signature\": \"x\" } ] ", "s\u00e9cret"),
+                Arguments.of("no token", PROPERTIES, null),
+                Arguments.of("empty array", "[]", null),
+                Arguments.of("root is object", "{\"name\":\"bungeeguard-token\",\"value\":\"secret\"}", null),
+                Arguments.of("value is not a string", "[{\"name\":\"bungeeguard-token\",\"value\":123}]", null),
+                Arguments.of("name is not a string", "[{\"name\":1,\"value\":\"secret\"}]", null),
+                Arguments.of("invalid json", "[{\"name\":\"bungeeguard-token\",\"value\":\"secret\"", null),
+                Arguments.of("garbage", "not json", null),
+                Arguments.of("empty string", "", null),
+                Arguments.of("deep nesting", "[".repeat(10_000), null)
+        );
+    }
 }

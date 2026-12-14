@@ -20,12 +20,12 @@ package ua.nanit.limbo.server.data;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.Getter;
-import net.kyori.adventure.text.Component;
+import ua.nanit.limbo.text.Text;
 
 @Data
 public class BossBar {
 
-    private Component text;
+    private Text text;
     private float health;
     private Color color;
     private Division division;

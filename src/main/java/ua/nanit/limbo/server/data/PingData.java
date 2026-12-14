@@ -18,13 +18,13 @@
 package ua.nanit.limbo.server.data;
 
 import lombok.Data;
-import net.kyori.adventure.text.Component;
+import ua.nanit.limbo.text.Text;
 
 @Data
 public class PingData {
 
-    private Component version;
-    private Component description;
+    private Text version;
+    private Text description;
     private int protocol;
 
 }

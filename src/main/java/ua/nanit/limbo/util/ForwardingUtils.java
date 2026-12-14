@@ -17,18 +17,21 @@
 
 package ua.nanit.limbo.util;
 
-import com.google.gson.*;
 import io.netty.util.NetUtil;
 import lombok.NonNull;
 import lombok.experimental.UtilityClass;
 import org.jetbrains.annotations.Nullable;
 import ua.nanit.limbo.connection.ClientConnection;
 import ua.nanit.limbo.protocol.ByteMessage;
+import ua.nanit.limbo.util.json.JsonParser;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.security.InvalidKeyException;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @UtilityClass
@@ -37,6 +40,36 @@ public class ForwardingUtils {
     private static final String ALGORITHM = "HmacSHA256";
 
     public static final byte VELOCITY_MAX_SUPPORTED_FORWARDING_VERSION = 1;
+
+    /**
+     * Finds the "bungeeguard-token" value in the forwarded profile properties
+     * (a JSON array of {name, value, signature} objects).
+     *
+     * @return the token, or null if missing or the JSON is invalid
+     */
+    @Nullable
+    public static String findBungeeGuardToken(@NonNull String propertiesJson) {
+        try {
+            byte[] json = propertiesJson.getBytes(StandardCharsets.UTF_8);
+            // The parser is not thread-safe, and this runs on several event loops
+            Object root = new JsonParser().parse(json, 0, json.length);
+            if (!(root instanceof List<?> properties)) {
+                return null;
+            }
+
+            for (Object property : properties) {
+                if (property instanceof Map<?, ?> object
+                        && "bungeeguard-token".equals(object.get("name"))
+                        && object.get("value") instanceof String value) {
+                    return value;
+                }
+            }
+            return null;
+        } catch (RuntimeException e) {
+            // Untrusted input from the handshake: any parse failure means an invalid handshake
+            return null;
+        }
+    }
 
     @Nullable
     public static LegacyForwarding parseLegacyForwarding(@NonNull String handshake) {
@@ -102,32 +135,8 @@ public class ForwardingUtils {
         String socketAddressHostname = forwarding.address();
         UUID uuid = forwarding.uuid();
 
-        String token = null;
-
-        try {
-            JsonElement rootElement = JsonParser.parseString(forwarding.properties());
-            if (!rootElement.isJsonArray()) {
-                return false;
-            }
-
-            JsonArray jsonArray = rootElement.getAsJsonArray();
-            for (JsonElement jsonElement : jsonArray) {
-                if (jsonElement.isJsonObject()) {
-                    JsonObject jsonObject = jsonElement.getAsJsonObject();
-
-                    JsonElement nameElement = jsonObject.get("name");
-                    if (nameElement != null && nameElement.isJsonPrimitive()) {
-                        if (nameElement.getAsString().equals("bungeeguard-token")) {
-                            JsonElement valueElement = jsonObject.get("value");
-                            if (valueElement != null && valueElement.isJsonPrimitive()) {
-                                token = valueElement.getAsString();
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (JsonParseException e) {
+        String token = findBungeeGuardToken(forwarding.properties());
+        if (token == null) {
             return false;
         }
 

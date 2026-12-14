@@ -20,15 +20,7 @@ dependencies {
     implementation(variantOf(libs.netty.transport.native.kqueue) { classifier("osx-x86_64") })
     implementation(variantOf(libs.netty.transport.native.kqueue) { classifier("osx-aarch_64") })
 
-    implementation(libs.kyori.adventure.api)
-    implementation(libs.kyori.adventure.text.serializer.gson)
-    implementation(libs.kyori.adventure.text.serializer.legacy)
-    implementation(libs.kyori.adventure.text.serializer.json.legacy.impl)
-    implementation(libs.kyori.adventure.text.serializer.plain)
-    implementation(libs.kyori.adventure.text.serializer.minimessage)
     implementation(libs.kyori.adventure.nbt)
-
-    implementation(libs.gson)
 
     compileOnly(libs.lombok)
     annotationProcessor(libs.lombok)

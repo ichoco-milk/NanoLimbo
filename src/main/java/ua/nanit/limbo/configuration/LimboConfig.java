@@ -1,14 +1,13 @@
 package ua.nanit.limbo.configuration;
 
 import lombok.Getter;
-import net.kyori.adventure.text.Component;
+import ua.nanit.limbo.text.Text;
 import ua.nanit.limbo.logger.Log;
 import ua.nanit.limbo.server.TransportType;
 import ua.nanit.limbo.server.data.BossBar;
 import ua.nanit.limbo.server.data.InfoForwarding;
 import ua.nanit.limbo.server.data.PingData;
 import ua.nanit.limbo.server.data.Title;
-import ua.nanit.limbo.util.ComponentUtils;
 import ua.nanit.limbo.util.MapColorUtils;
 import ua.nanit.limbo.world.DimensionType;
 
@@ -22,11 +21,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
 
 @Getter
 public final class LimboConfig {
     private static final String EXTERNAL_FILE_PREFIX = "@";
+    private static final Pattern MINI_MESSAGE_TAG = Pattern.compile("<(/?[a-z_]+|#[0-9a-fA-F]{6})(:[^<>]*)?>");
 
     private SocketAddress address;
     private int maxPlayers;
@@ -43,17 +44,17 @@ public final class LimboConfig {
     private boolean usePlayerList;
     private boolean useHeaderAndFooter;
 
-    private Component brandName;
-    private Component joinMessage;
+    private Text brandName;
+    private Text joinMessage;
     private BossBar bossBar;
     private Title title;
 
     private boolean useActionBar;
-    private Component actionBar;
+    private Text actionBar;
 
     private String playerListUsername;
-    private Component playerListHeader;
-    private Component playerListFooter;
+    private Text playerListHeader;
+    private Text playerListFooter;
 
     private boolean useMap;
     private int mapId;
@@ -300,8 +301,16 @@ public final class LimboConfig {
         }
     }
 
-    private static Component getComponent(final ConfigSection section, final String key) {
+    private static Text getComponent(final ConfigSection section, final String key) {
         final Object value = section.get(key);
-        return value == null ? Component.empty() : ComponentUtils.parse(value.toString());
+        if (value == null) {
+            return Text.empty();
+        }
+        final String text = value.toString();
+        if (MINI_MESSAGE_TAG.matcher(text).find()) {
+            Log.warning("Config value '%s' looks like MiniMessage, which is no longer supported. "
+                    + "Use legacy codes instead, e.g. &a&lText or &#RRGGBB", key);
+        }
+        return Text.legacy(text);
     }
 }

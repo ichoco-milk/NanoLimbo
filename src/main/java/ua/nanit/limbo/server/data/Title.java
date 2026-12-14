@@ -18,13 +18,13 @@
 package ua.nanit.limbo.server.data;
 
 import lombok.Data;
-import net.kyori.adventure.text.Component;
+import ua.nanit.limbo.text.Text;
 
 @Data
 public class Title {
 
-    private Component title;
-    private Component subtitle;
+    private Text title;
+    private Text subtitle;
     private int fadeIn;
     private int stay;
     private int fadeOut;

@@ -21,12 +21,11 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.NonNull;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import ua.nanit.limbo.protocol.ByteMessage;
 import ua.nanit.limbo.protocol.PacketOut;
 import ua.nanit.limbo.protocol.registry.Version;
-import ua.nanit.limbo.util.ComponentUtils;
+import ua.nanit.limbo.text.Text;
+import ua.nanit.limbo.text.TextSerializer;
 
 import java.util.UUID;
 
@@ -39,8 +38,36 @@ public class PacketStatusResponse implements PacketOut {
 
     @Override
     public void encode(@NonNull ByteMessage msg, @NonNull Version version) {
-        GsonComponentSerializer gsonComponentSerializer = ComponentUtils.getJsonChatSerializer(version);
-        msg.writeString(gsonComponentSerializer.serializer().toJson(this.response));
+        msg.writeString(toJson(this.response, version));
+    }
+
+    // The status response is JSON for every version
+    @NonNull
+    static String toJson(@NonNull Response response, @NonNull Version version) {
+        StringBuilder json = new StringBuilder(128);
+        json.append("{\"version\":{\"name\":");
+        TextSerializer.appendJsonString(json, response.getVersion().getName());
+        json.append(",\"protocol\":").append(response.getVersion().getProtocol());
+
+        Response.Players players = response.getPlayers();
+        json.append("},\"players\":{\"max\":").append(players.getMax())
+                .append(",\"online\":").append(players.getOnline())
+                .append(",\"sample\":[");
+        Response.PlayerInfo[] sample = players.getSample();
+        if (sample != null) {
+            for (int i = 0; i < sample.length; i++) {
+                if (i > 0) json.append(',');
+                json.append("{\"name\":");
+                TextSerializer.appendJsonString(json, sample[i].getName());
+                json.append(",\"id\":");
+                TextSerializer.appendJsonString(json, sample[i].getUniqueId().toString());
+                json.append('}');
+            }
+        }
+
+        json.append("]},\"description\":");
+        TextSerializer.appendJson(json, response.getDescription(), version);
+        return json.append('}').toString();
     }
 
     @Override
@@ -54,7 +81,7 @@ public class PacketStatusResponse implements PacketOut {
     public static class Response {
         private Protocol version;
         private Players players;
-        private Component description;
+        private Text description;
 
         @Data
         @AllArgsConstructor

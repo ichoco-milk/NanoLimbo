@@ -20,7 +20,7 @@ package ua.nanit.limbo.connection;
 import io.netty.buffer.ByteBufAllocator;
 import lombok.NonNull;
 import lombok.experimental.UtilityClass;
-import net.kyori.adventure.text.Component;
+import ua.nanit.limbo.text.Text;
 import org.jetbrains.annotations.Nullable;
 import ua.nanit.limbo.LimboConstants;
 import ua.nanit.limbo.protocol.ByteMessage;
@@ -35,7 +35,6 @@ import ua.nanit.limbo.protocol.packets.play.*;
 import ua.nanit.limbo.protocol.registry.Version;
 import ua.nanit.limbo.server.LimboServer;
 import ua.nanit.limbo.server.data.Title;
-import ua.nanit.limbo.util.ComponentUtils;
 import ua.nanit.limbo.util.MapColorUtils;
 import ua.nanit.limbo.util.UUIDUtils;
 import ua.nanit.limbo.world.DimensionRegistry;
@@ -185,7 +184,7 @@ public class PacketSnapshots {
             pluginMessage.setChannel(LimboConstants.BRAND_CHANNEL);
             ByteMessage byteMessage = new ByteMessage(ByteBufAllocator.DEFAULT.heapBuffer());
             try {
-                byteMessage.writeString(ComponentUtils.toLegacyString(server.getConfig().getBrandName()));
+                byteMessage.writeString(server.getConfig().getBrandName().toLegacy());
                 pluginMessage.setData(byteMessage.toByteArray());
             } finally {
                 byteMessage.release();
@@ -244,7 +243,7 @@ public class PacketSnapshots {
         }
 
         if (server.getConfig().isUseActionBar()) {
-            Component text = server.getConfig().getActionBar();
+            Text text = server.getConfig().getActionBar();
 
             PacketChatMessage actionBar = new PacketChatMessage();
             actionBar.setMessage(text);
@@ -258,7 +257,7 @@ public class PacketSnapshots {
             PACKET_ACTION_BAR_LEGACY = PacketSnapshot.of(legacyActionBar);
 
             PacketChatMessage chatActionBar = new PacketChatMessage();
-            chatActionBar.setMessage(Component.text(ComponentUtils.toLegacyString(text)));
+            chatActionBar.setMessage(Text.plain(text.toLegacy()));
             chatActionBar.setPosition(PacketChatMessage.PositionLegacy.ACTION_BAR);
             chatActionBar.setSender(new UUID(0, 0));
             PACKET_ACTION_BAR_CHAT = PacketSnapshot.of(chatActionBar);

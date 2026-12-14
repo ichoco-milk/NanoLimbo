@@ -27,8 +27,8 @@ import io.netty.util.NetUtil;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.Setter;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
+import ua.nanit.limbo.text.Text;
+import ua.nanit.limbo.text.TextColor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import ua.nanit.limbo.connection.pipeline.PacketDecoder;
@@ -43,7 +43,6 @@ import ua.nanit.limbo.protocol.registry.State;
 import ua.nanit.limbo.protocol.registry.Version;
 import ua.nanit.limbo.server.LimboServer;
 import ua.nanit.limbo.logger.Log;
-import ua.nanit.limbo.util.ComponentUtils;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -153,13 +152,13 @@ public class ClientConnection extends ChannelInboundHandlerAdapter {
             return;
         }
         if (server.getConfig().getInfoForwarding().isModern() && velocityLoginMessageId == -1) {
-            disconnect(Component.text("You need to connect with Velocity", NamedTextColor.RED));
+            disconnect(Text.of("You need to connect with Velocity", TextColor.RED));
             return;
         }
 
         ClientConnection oldConnection = this.server.getConnections().addConnection(this);
         if (oldConnection != null) {
-            oldConnection.disconnect(Component.text("You logged in from another location", NamedTextColor.RED));
+            oldConnection.disconnect(Text.of("You logged in from another location", TextColor.RED));
         }
 
         sendPacket(PacketSnapshots.PACKET_LOGIN_SUCCESS);
@@ -294,13 +293,13 @@ public class ClientConnection extends ChannelInboundHandlerAdapter {
         }
     }
 
-    public void disconnect(@NonNull Component reason) {
+    public void disconnect(@NonNull Text reason) {
         if (!isConnected()) {
             return;
         }
 
         String name = getUsername();
-        Log.debug("%s kicked: %s", (name != null ? name : this.address), ComponentUtils.toPlainString(reason));
+        Log.debug("%s kicked: %s", (name != null ? name : this.address), reason.toPlain());
 
         if (!(this.state == State.LOGIN || this.state == State.CONFIGURATION || this.state == State.PLAY)) {
             this.channel.close();

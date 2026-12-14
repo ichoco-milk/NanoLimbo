@@ -21,7 +21,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.NonNull;
-import net.kyori.adventure.text.Component;
+import ua.nanit.limbo.text.Text;
 import ua.nanit.limbo.protocol.ByteMessage;
 import ua.nanit.limbo.protocol.PacketOut;
 import ua.nanit.limbo.protocol.registry.Version;
@@ -33,7 +33,7 @@ import java.util.UUID;
 @NoArgsConstructor
 public class PacketChatMessage implements PacketOut {
 
-    private Component message;
+    private Text message;
     private PositionLegacy position;
     private UUID sender;
 

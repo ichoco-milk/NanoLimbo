@@ -17,7 +17,6 @@
 
 package ua.nanit.limbo.protocol;
 
-import com.google.gson.JsonElement;
 import io.netty.buffer.*;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
@@ -28,13 +27,11 @@ import net.kyori.adventure.nbt.BinaryTag;
 import net.kyori.adventure.nbt.BinaryTagIO;
 import net.kyori.adventure.nbt.BinaryTagType;
 import net.kyori.adventure.nbt.CompoundBinaryTag;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
+import ua.nanit.limbo.text.Text;
+import ua.nanit.limbo.text.TextSerializer;
 import ua.nanit.limbo.connection.PlayerPublicKey;
 import ua.nanit.limbo.protocol.registry.Version;
 import ua.nanit.limbo.server.data.NamespacedKey;
-import ua.nanit.limbo.util.ComponentUtils;
-import ua.nanit.limbo.util.NbtUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -279,15 +276,11 @@ public class ByteMessage extends ByteBuf {
         }
     }
 
-    public void writeComponent(@NonNull Component component, @NonNull Version version) {
-        GsonComponentSerializer gsonComponentSerializer = ComponentUtils.getJsonChatSerializer(version);
-
-        if (version.moreOrEqual(Version.V1_20_3)) {
-            JsonElement jsonElement = gsonComponentSerializer.serializeToTree(component);
-            CompoundBinaryTag binaryTag = (CompoundBinaryTag) NbtUtils.fromJson(jsonElement);
-            writeCompoundTag(binaryTag, version);
+    public void writeComponent(@NonNull Text text, @NonNull Version version) {
+        if (TextSerializer.usesNbt(version)) {
+            TextSerializer.writeNbt(buf, text);
         } else {
-            writeString(gsonComponentSerializer.serialize(component));
+            writeString(TextSerializer.toJson(text, version));
         }
     }
 
